@@ -73,3 +73,35 @@ enum SortKey: String, CaseIterable, Identifiable {
         }
     }
 }
+
+/// Which sessions the grid shows.
+struct SessionFilter {
+    var showDone: Bool
+    var liveCowsOnly: Bool
+    var period: Period
+    /// IDs whose transcripts match the search; nil when not searching.
+    var searchMatches: Set<String>?
+
+    /// Live cows are browsed as a whole, and a search looks for one session however old.
+    var ignoresPeriod: Bool {
+        liveCowsOnly || searchMatches != nil
+    }
+
+    /// A search is for finding that one session, which may well be done.
+    var ignoresDone: Bool {
+        showDone || searchMatches != nil
+    }
+
+    func isVisible(_ session: Session, isDone: Bool, folder: FolderState?) -> Bool {
+        if isDone && !ignoresDone {
+            return false
+        }
+        if liveCowsOnly && folder != .liveCow {
+            return false
+        }
+        if !ignoresPeriod && !period.contains(session) {
+            return false
+        }
+        return searchMatches?.contains(session.id) ?? true
+    }
+}

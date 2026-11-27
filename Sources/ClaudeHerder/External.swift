@@ -24,12 +24,21 @@ enum TranscriptSearch {
 
     private static func filesMatching(word: String, rg: URL, root: URL) async throws -> Set<String> {
         let args = [
-            "--files-with-matches", "--fixed-strings", "--ignore-case", "--no-ignore",
-            "--glob", "*.jsonl", "--", word, root.path,
+            "--files-with-matches", "--ignore-case", "--no-ignore", "--glob", "*.jsonl",
+            "--regexp", wordStartPattern(word), root.path,
         ]
         let output = try await run(rg, args, okExitCodes: [0, 1])  // 1 = no matches
         let paths = output.split(separator: "\n").map { URL(fileURLWithPath: String($0)) }
         return Set(paths.map(sessionID(forTranscript:)))
+    }
+
+    /// `word` where a word starts, so "herd" finds "herder". Pasted images are base64 text, where
+    /// short words turn up by chance, so letters, digits, `+` and `/` before it don't count.
+    /// `\n` and `\t` do: they're JSON escapes for the whitespace before a line's first word.
+    private static func wordStartPattern(_ word: String) -> String {
+        let meta = Set(#"\.+*?()|[]{}^$#&-~"#)
+        let literal = word.map { meta.contains($0) ? "\\\($0)" : String($0) }.joined()
+        return #"(?:^|[^A-Za-z0-9+/\\]|\\[nt])"# + literal
     }
 
     /// Subagent transcripts live in `<uuid>/subagents/`; they belong to session `<uuid>`.

@@ -78,7 +78,9 @@ struct ContentView: View {
             searchField.frame(maxWidth: 360)
             periodButton
             FilterChip(label: "✓ Show done", isOn: $showDone)
-                .help("Also show sessions marked as done")
+                .disabled(searchMatches != nil)
+                .opacity(searchMatches != nil ? 0.45 : 1)
+                .help(searchMatches != nil ? "Searches include done sessions" : "Also show sessions marked as done")
             FilterChip(label: "🐮 Active", isOn: $liveCowsOnly)
                 .help("Sessions whose cow checkout still exists")
             sortMenu
@@ -148,9 +150,9 @@ struct ContentView: View {
             .outlinedControl()
         }
         .buttonStyle(.plain)
-        .disabled(ignoresPeriod)
-        .opacity(ignoresPeriod ? 0.45 : 1)
-        .help(ignoresPeriod ? "Active cow sessions show regardless of period" : "")
+        .disabled(filter.ignoresPeriod)
+        .opacity(filter.ignoresPeriod ? 0.45 : 1)
+        .help(filter.ignoresPeriod ? "Showing sessions from any date" : "")
         .popover(isPresented: $showingPeriod, arrowEdge: .bottom) {
             PeriodPicker(period: $period)
         }
@@ -270,35 +272,27 @@ struct ContentView: View {
 
     // MARK: Logic
 
-    /// Live cows are browsed as a whole, so their age doesn't matter.
-    private var ignoresPeriod: Bool {
-        liveCowsOnly
-    }
-
-    private func isVisible(_ session: Session) -> Bool {
-        if !showDone && store.done.isDone(session) {
-            return false
-        }
-        if liveCowsOnly && store.folderStates[session.id] != .liveCow {
-            return false
-        }
-        if !ignoresPeriod && !period.contains(session) {
-            return false
-        }
-        return searchMatches?.contains(session.id) ?? true
+    private var filter: SessionFilter {
+        SessionFilter(
+            showDone: showDone, liveCowsOnly: liveCowsOnly, period: period,
+            searchMatches: searchMatches)
     }
 
     private var emptyMessage: String {
         if !query.isEmpty {
             return "No sessions match “\(query)”."
         }
-        let scope = ignoresPeriod ? "here" : "in this period"
+        let scope = filter.ignoresPeriod ? "here" : "in this period"
         return showDone ? "No sessions \(scope)." : "Nothing left to do \(scope)."
     }
 
     private var visibleSessions: [Session] {
         store.sessions
-            .filter(isVisible)
+            .filter { session in
+                filter.isVisible(
+                    session, isDone: store.done.isDone(session),
+                    folder: store.folderStates[session.id])
+            }
             .sorted { sortDescending ? sortKey.ascending($1, $0) : sortKey.ascending($0, $1) }
     }
 
