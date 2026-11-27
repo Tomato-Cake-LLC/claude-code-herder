@@ -104,30 +104,36 @@ enum Ghostty {
 
     /// Brings forward the tab whose foreground process is `pid` (a running Claude session).
     static func focus(pid: Int32) async throws {
-        try await runOnTerminal(pid: pid, action: "focus")
+        guard try await runOnTerminal(pid: pid, action: "focus") else {
+            throw notInGhostty(pid)
+        }
     }
 
-    /// Closes the tab running `pid` and waits for that Claude session to exit.
+    /// Closes the tab running `pid` and waits for that Claude session to exit. A tab already
+    /// closed by hand is fine: Herder only notices a few seconds later.
     static func close(pid: Int32) async throws {
-        try await runOnTerminal(pid: pid, action: "close")
+        let found = try await runOnTerminal(pid: pid, action: "close")
         // The process outlives the tab by a few seconds (about 5 when measured).
         let deadline = Date.now.addingTimeInterval(15)
         while kill(pid, 0) == 0 {
             guard Date.now < deadline else {
-                throw CommandError(
-                    errorDescription: "Closed its tab, but process \(pid) is still running.")
+                throw found
+                    ? CommandError(errorDescription: "Closed its tab, but process \(pid) is still running.")
+                    : notInGhostty(pid)
             }
             try await Task.sleep(for: .milliseconds(200))
         }
     }
 
-    private static func runOnTerminal(pid: Int32, action: String) async throws {
+    /// True if a Ghostty terminal had `pid` in the foreground.
+    private static func runOnTerminal(pid: Int32, action: String) async throws -> Bool {
         let osascript = URL(fileURLWithPath: "/usr/bin/osascript")
         let result = try await run(osascript, ["-e", terminalScript, String(pid), action])
-        guard result.trimmingCharacters(in: .whitespacesAndNewlines) == "found" else {
-            throw CommandError(
-                errorDescription: "This session is running, but not in a Ghostty tab (process \(pid)).")
-        }
+        return result.trimmingCharacters(in: .whitespacesAndNewlines) == "found"
+    }
+
+    private static func notInGhostty(_ pid: Int32) -> CommandError {
+        CommandError(errorDescription: "This session is running, but not in a Ghostty tab (process \(pid)).")
     }
 
     static func resume(sessionID: String, in directory: String) async throws {
