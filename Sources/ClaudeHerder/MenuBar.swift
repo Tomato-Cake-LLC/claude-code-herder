@@ -1,20 +1,27 @@
 import AppKit
 import SwiftUI
 
-/// The menu bar icon: left-click shows the sessions popover, right-click a menu with Quit.
+/// The menu bar icon: left-click shows the sessions popover, right-click a menu.
 /// AppKit because SwiftUI's MenuBarExtra can't tell the two clicks apart.
 @MainActor
 final class StatusItemController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let popover = NSPopover()
     private let menu = NSMenu()
+    private let openWindow: () -> Void
 
-    init(store: SessionStore) {
+    init(store: SessionStore, openWindow: @escaping () -> Void) {
+        self.openWindow = openWindow
         super.init()
         popover.behavior = .transient
         popover.contentSize = NSSize(width: 540, height: 720)
         popover.contentViewController = NSHostingController(
             rootView: ContentView(store: store, layout: .menuBar))
+        let open = NSMenuItem(
+            title: "Open Window", action: #selector(openWindowClicked), keyEquivalent: "")
+        open.target = self
+        menu.addItem(open)
+        menu.addItem(.separator())
         menu.addItem(
             NSMenuItem(
                 title: "Quit Claude Herder", action: #selector(NSApplication.terminate(_:)),
@@ -27,6 +34,11 @@ final class StatusItemController: NSObject {
         button.target = self
         button.action = #selector(clicked)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+    }
+
+    @objc private func openWindowClicked() {
+        NSApp.activate(ignoringOtherApps: true)
+        openWindow()
     }
 
     @objc private func clicked(_ sender: NSStatusBarButton) {
@@ -79,9 +91,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor let store = SessionStore()
     @MainActor private var statusItem: StatusItemController?
     @MainActor private var dockPresence: DockPresence?
+    /// SwiftUI only hands out `openWindow` inside a view, so the window passes it here.
+    @MainActor var openMainWindow: (() -> Void)?
 
     @MainActor func applicationDidFinishLaunching(_ notification: Notification) {
-        statusItem = StatusItemController(store: store)
+        statusItem = StatusItemController(store: store) { [weak self] in
+            guard let open = self?.openMainWindow else {
+                fatalError("the main window never registered openWindow")
+            }
+            open()
+        }
         dockPresence = DockPresence()
     }
 
