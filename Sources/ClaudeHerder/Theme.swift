@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Palette and type borrowed from Anthropic's docs: ivory paper, near-black ink, clay accent.
@@ -33,21 +34,19 @@ extension Color {
     }
 }
 
-/// The Claude "spark": thin rounded rays around a center.
-struct Spark: View {
-    var size: CGFloat = 22
-
-    var body: some View {
-        ZStack {
-            ForEach(0..<12, id: \.self) { i in
-                Capsule()
-                    .fill(Theme.clay)
-                    .frame(width: size * 0.12, height: size * (i.isMultiple(of: 2) ? 0.5 : 0.38))
-                    .offset(y: -size * 0.22)
-                    .rotationEffect(.degrees(Double(i) * 30))
-            }
+/// Claude's official symbol, from Resources/claude_symbol.svg.
+enum ClaudeSymbol {
+    static func image(size: CGFloat, template: Bool = false) -> NSImage {
+        // build_app.sh copies the SVG into the .app; `swift run` and tests use SwiftPM's bundle.
+        let url =
+            Bundle.main.url(forResource: "claude_symbol", withExtension: "svg")
+            ?? Bundle.module.url(forResource: "claude_symbol", withExtension: "svg")
+        guard let url, let image = NSImage(contentsOf: url) else {
+            fatalError("claude_symbol.svg is missing from the app's resources")
         }
-        .frame(width: size, height: size)
+        image.size = NSSize(width: size, height: size)
+        image.isTemplate = template
+        return image
     }
 }
 

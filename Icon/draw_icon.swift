@@ -14,7 +14,7 @@ let ropeLight = color(0xC9A06A)
 /// Claude's official symbol (CC0, Wikimedia Commons), kept next to this script.
 let symbol: NSImage = {
     let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        .appendingPathComponent("claude_symbol.svg")
+        .appendingPathComponent("../Sources/ClaudeHerder/Resources/claude_symbol.svg")
     guard let image = NSImage(contentsOf: url) else {
         fatalError("couldn't load \(url.path)")
     }

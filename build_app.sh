@@ -8,6 +8,7 @@ app="Claude Code Herder.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/ClaudeHerder" "$app/Contents/MacOS/"
+cp Sources/ClaudeHerder/Resources/claude_symbol.svg "$app/Contents/Resources/"
 
 # The icon is drawn in code (Icon/draw_icon.swift), then scaled into an .icns.
 iconset="$(mktemp -d)/AppIcon.iconset"

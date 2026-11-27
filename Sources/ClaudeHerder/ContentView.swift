@@ -1,8 +1,14 @@
 import AppKit
 import SwiftUI
 
+/// The main window shows a grid; the menu bar popover shows the same cards in one column.
+enum Layout {
+    case window, menuBar
+}
+
 struct ContentView: View {
-    @State private var store = SessionStore()
+    let store: SessionStore
+    let layout: Layout
     @State private var query = ""
     @State private var searchMatches: Set<String>?
     @State private var isSearching = false
@@ -27,7 +33,7 @@ struct ContentView: View {
             Divider().overlay(Theme.border)
             content
         }
-        .overlay(alignment: .bottomTrailing) { newSessionButton.padding(28) }
+        .overlay(alignment: .bottomTrailing) { newSessionButton.padding(margin) }
         .background(Theme.background)
         .preferredColorScheme(.light)
         .task { await store.reload() }
@@ -65,40 +71,72 @@ struct ContentView: View {
 
     // MARK: Header
 
+    @ViewBuilder
     private var header: some View {
-        HStack(spacing: 14) {
-            Spark(size: 22)
-            Text("Claude Code Herder")
-                .font(Theme.serif(26))
-                .foregroundStyle(Theme.ink)
-                .fixedSize()
-
-            Spacer(minLength: 24)
-
-            searchField.frame(maxWidth: 360)
-            periodButton
-            FilterChip(label: "✓ Show done", isOn: $showDone)
-                .disabled(searchMatches != nil)
-                .opacity(searchMatches != nil ? 0.45 : 1)
-                .help(searchMatches != nil ? "Searches include done sessions" : "Also show sessions marked as done")
-            FilterChip(label: "🐮 Active", isOn: $liveCowsOnly)
-                .help("Sessions whose cow checkout still exists")
-            sortMenu
-
-            Button {
-                Task { await store.reload() }
-            } label: {
-                Image(systemName: "arrow.clockwise")
+        switch layout {
+        case .window:
+            HStack(spacing: 14) {
+                Image(nsImage: ClaudeSymbol.image(size: 22))
+                Text("Claude Code Herder")
+                    .font(Theme.serif(26))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize()
+                Spacer(minLength: 24)
+                searchField.frame(maxWidth: 360)
+                filterControls
+                reloadButton
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.secondary)
-            .keyboardShortcut("r")
-            .help("Reload sessions (⌘R)")
-            .disabled(store.isLoading)
+            .padding(.horizontal, margin)
+            .padding(.top, 34)  // clears the traffic lights over the hidden title bar
+            .padding(.bottom, 16)
+        case .menuBar:
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    searchField
+                    reloadButton
+                }
+                HStack(spacing: 8) {
+                    filterControls
+                }
+            }
+            .padding(margin)
         }
-        .padding(.horizontal, 28)
-        .padding(.top, 34)  // clears the traffic lights over the hidden title bar
-        .padding(.bottom, 16)
+    }
+
+    @ViewBuilder
+    private var filterControls: some View {
+        periodButton
+        FilterChip(label: "✓ Show done", isOn: $showDone)
+            .disabled(searchMatches != nil)
+            .opacity(searchMatches != nil ? 0.45 : 1)
+            .help(searchMatches != nil ? "Searches include done sessions" : "Also show sessions marked as done")
+        FilterChip(label: "🐮 Active", isOn: $liveCowsOnly)
+            .help("Sessions whose cow checkout still exists")
+        sortMenu
+    }
+
+    private var reloadButton: some View {
+        Button {
+            Task { await store.reload() }
+        } label: {
+            Image(systemName: "arrow.clockwise")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.secondary)
+        .keyboardShortcut("r")
+        .help("Reload sessions (⌘R)")
+        .disabled(store.isLoading)
+    }
+
+    private var margin: CGFloat {
+        layout == .window ? 28 : 16
+    }
+
+    private var columns: [GridItem] {
+        switch layout {
+        case .window: [GridItem(.adaptive(minimum: 380), spacing: 18)]
+        case .menuBar: [GridItem(.flexible())]
+        }
     }
 
     private var newSessionButton: some View {
@@ -202,9 +240,7 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     summaryLine(count: sessions.count)
-                    LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 380), spacing: 18)], spacing: 18
-                    ) {
+                    LazyVGrid(columns: columns, spacing: 18) {
                         ForEach(sessions.prefix(pageLimit)) { session in
                             let folder = store.folderStates[session.id] ?? .missing
                             let recreation =
@@ -237,7 +273,7 @@ struct ContentView: View {
                             .onAppear { pageLimit += Self.pageSize }
                     }
                 }
-                .padding(28)
+                .padding(margin)
             }
         }
     }
